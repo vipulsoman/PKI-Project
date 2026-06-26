@@ -1,0 +1,52 @@
+services:
+  pki:
+    build: ./pki
+    container_name: lab-pki
+    volumes:
+      - softhsm-tokens:/var/lib/softhsm/tokens
+      - step-data:/root/.step
+    stdin_open: true
+    tty: true
+
+  vault:
+      image: hashicorp/vault:latest
+      container_name: lab-vault
+      ports:
+        - "8200:8200"
+      volumes:
+        - vault-data:/vault/file
+        - ./vault/config:/vault/config
+      command: ["server"]
+  mtls-demo:
+      image: nginx:alpine
+      container_name: lab-mtls-demo
+      ports:
+        - "8443:8443"
+      volumes:
+        - ./certs:/certs:ro
+        - ./nginx/mtls.conf:/etc/nginx/conf.d/mtls.conf:ro
+      networks:
+        default:
+          aliases:
+            - mtls-demo.lab.internal
+
+  client-test:
+    image: curlimages/curl:latest
+    container_name: lab-client-test
+    volumes:
+      - ./certs:/certs:ro
+    entrypoint: ["sleep", "infinity"]
+
+  scale-test:
+      image: python:3.12-alpine
+      container_name: lab-scale-test
+      volumes:
+        - ./scripts:/scripts:ro
+      environment:
+        VAULT_ADDR: "http://vault:8200"
+      entrypoint: ["sleep", "infinity"]
+
+volumes:
+  softhsm-tokens:
+  step-data:
+  vault-data:
